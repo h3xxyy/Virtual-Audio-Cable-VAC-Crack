@@ -1,7 +1,3 @@
-# restore.ps1 - undo crack.ps1: put original driver + control panel back,
-# turn test signing off, remove the test certificate. Self-elevates via UAC.
-# Optional: powershell -ExecutionPolicy Bypass -File restore.ps1 -NoPause
-
 param([switch]$NoPause)
 
 $ErrorActionPreference = 'Stop'
