@@ -1,16 +1,10 @@
-# crack.ps1 - one-click VAC 4.71 trial reminder removal (driver + control panel)
-# Works on Virtual Audio Cable 4.71.0.14960 trial installed on Windows x64.
-# Self-elevates via UAC. Run by double-clicking crack.bat.
-# Optional: powershell -ExecutionPolicy Bypass -File crack.ps1 -NoPause
-# (non-interactive: never prompts, never reboots).
-
 param([switch]$NoPause)
 
 $ErrorActionPreference = 'Stop'
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logPath   = Join-Path $scriptDir 'crack.log'
 
-# ---------- self-elevate ----------
+# ---------- self elevate ----------
 if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     if ($NoPause) { $arg += " -NoPause" }
@@ -200,7 +194,7 @@ try {
 
     if (-not (Test-Path $backup)) { New-Item -ItemType Directory -Path $backup | Out-Null }
 
-    # --- backup originals once ---
+    # --- backup ---
     $dState = [VacPatch]::DriverState($drv)
     if (-not (Test-Path $drvBak)) {
         if ($dState -eq 'original') {
@@ -231,12 +225,10 @@ try {
     Log ("[+] " + [VacPatch]::PatchDriverToFile($srcDrv, $drvOut))
     Log ("[+] " + [VacPatch]::PatchCtlPanToFile($srcCtl, $ctlOut))
 
-    # --- testsigning state ---
     $bcd = (& bcdedit.exe /enum '{current}' 2>&1 | Out-String)
     $tsOn = ($bcd -match '(?im)^\s*testsigning\s+Yes\s*$')
     Log "[*] testsigning currently: $(if ($tsOn) { 'ON' } else { 'OFF' })"
 
-    # --- self-signed driver signing cert ---
     Get-ChildItem 'Cert:\LocalMachine\My' | Where-Object { $_.Subject -eq $certSubject } | Remove-Item -Force -ErrorAction SilentlyContinue
     foreach ($store in 'Root','TrustedPublisher') {
         Get-ChildItem "Cert:\LocalMachine\$store" | Where-Object { $_.Subject -eq $certSubject } | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -251,7 +243,7 @@ try {
     Log "[+] signed patched driver: $($sig.Status)"
     if ($sig.Status -ne 'Valid') { throw "Driver signing failed: $($sig.Message)" }
 
-    # --- install patched control panel ---
+
     Get-Process vcctlpan -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 400
     Copy-Item $ctlOut $ctl -Force
@@ -283,7 +275,6 @@ try {
     }
 
     if ($tsOn) {
-        # testsigning is already active this boot: restart the device to load the new driver now.
         $svc = $null
         Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services' | ForEach-Object {
             $p = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).ImagePath
